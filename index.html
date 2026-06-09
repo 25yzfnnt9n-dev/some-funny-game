@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>麦香双人赛 · 小小农作竞速</title>
+    <style>
+        * {
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background: linear-gradient(145deg, #2a6b2a 0%, #1e4a1e 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', '华文楷书', 'Comic Neue', 'PingFang SC', cursive;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .game-wrapper {
+            background: #fdf1dc;
+            border-radius: 64px 64px 48px 48px;
+            box-shadow: 0 25px 40px rgba(0,0,0,0.5), inset 0 1px 4px #ffffe0;
+            padding: 18px 20px 22px 20px;
+        }
+
+        canvas {
+            display: block;
+            margin: 0 auto;
+            border-radius: 40px;
+            box-shadow: 0 12px 20px rgba(0,0,0,0.3);
+            background: #f7efcf;
+            cursor: pointer;
+            width: 100%;
+            height: auto;
+        }
+
+        .race-panel {
+            margin-top: 18px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            gap: 12px;
+            background: #ffefc0;
+            padding: 12px 18px;
+            border-radius: 48px;
+            box-shadow: inset 0 1px 4px #fff5e0, 0 6px 12px rgba(0,0,0,0.2);
+        }
+
+        .player-stats {
+            flex: 1;
+            background: rgba(90, 55, 30, 0.2);
+            border-radius: 40px;
+            padding: 8px 12px;
+            backdrop-filter: blur(2px);
+            text-align: center;
+            font-weight: bold;
+            border: 1px solid #ffd58c;
+        }
+
+        .player-name {
+            font-size: 1.2rem;
+            background: #5a3a28;
+            display: inline-block;
+            padding: 4px 18px;
+            border-radius: 30px;
+            color: #f9e0a0;
+            margin-bottom: 8px;
+        }
+
+        .phase-badge {
+            font-size: 0.8rem;
+            background: #cdaa6e;
+            border-radius: 40px;
+            padding: 2px 10px;
+            display: inline-block;
+            color: white;
+        }
+
+        .progress-dual {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 6px 0;
+        }
+
+        .progress-bar-bg {
+            flex: 1;
+            height: 12px;
+            background: #c9aa76;
+            border-radius: 20px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #f7b32b, #f5a623);
+            border-radius: 20px;
+            transition: width 0.2s;
+        }
+
+        .victory-tag {
+            font-size: 0.75rem;
+            background: gold;
+            border-radius: 20px;
+            padding: 2px 8px;
+            color: #5a2e0e;
+        }
+
+        button {
+            background: #f5bc70;
+            border: none;
+            font-size: 1rem;
+            padding: 8px 20px;
+            border-radius: 36px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.08s linear;
+            box-shadow: 0 3px 0 #9b6a3a;
+            transform: translateY(-1px);
+            font-family: inherit;
+        }
+
+        button:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 #9b6a3a;
+        }
+
+        .music-control {
+            background: #b87c44;
+            color: #fff0cc;
+        }
+
+        .winner-message {
+            background: #eaac6f;
+            border-radius: 32px;
+            padding: 6px 12px;
+            font-weight: bold;
+            font-size: 0.9rem;
+            text-align: center;
+        }
+
+        @media (max-width: 700px) {
+            .player-name { font-size: 1rem; }
+            .phase-badge { font-size: 0.7rem; }
+            button { padding: 5px 12px; font-size: 0.8rem; }
+        }
+        footer {
+            text-align: center;
+            margin-top: 12px;
+            font-size: 0.7rem;
+            color: #f7e7bc;
+            text-shadow: 1px 1px #2d571d;
+        }
+    </style>
+</head>
+<body>
+<div>
+    <div class="game-wrapper">
+        <canvas id="gameCanvas" width="1000" height="620" style="width:100%; height:auto; max-width:1000px; aspect-ratio:1000/620"></canvas>
+
+        <div class="race-panel">
+            <div class="player-stats" id="p1Stats">
+                <div class="player-name">🌾 阿福 (左) 🌾</div>
+                <div><span class="phase-badge" id="p1Phase">🌱 割麦</span></div>
+                <div class="progress-dual"><span>📊</span><div class="progress-bar-bg"><div class="progress-fill" id="p1Fill"></div></div><span id="p1Percent">0%</span></div>
+            </div>
+            <div class="player-stats" id="p2Stats">
+                <div class="player-name">🌾 阿花 (右) 🌾</div>
+                <div><span class="phase-badge" id="p2Phase">🌱 割麦</span></div>
+                <div class="progress-dual"><span>📊</span><div class="progress-bar-bg"><div class="progress-fill" id="p2Fill"></div></div><span id="p2Percent">0%</span></div>
+            </div>
+            <div style="display: flex; gap: 8px;">
+                <button id="resetRaceBtn">🌾 重新比赛</button>
+                <button id="musicToggleBtn" class="music-control">🎵 音乐开</button>
+            </div>
+        </div>
+        <div id="winnerMsg" class="winner-message">⚡ 率先完成全套农作流程者获胜！⚡</div>
+    </div>
+    <footer>🎋 镰刀割麦 → 连枷打麦 → 铁铲扬麦 | 点击自己区域的麦子/工具/麦堆加速劳作！🏆</footer>
+</div>
+
+<script>
+    (function(){
+        // ---------- 画布设置 ----------
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = 1000;
+        canvas.height = 620;
+
+        // ---------- 双人竞赛数据 ----------
+        // 玩家 0 = 左侧(阿福) , 玩家1 = 右侧(阿花)
+        const PLAYERS = 2;
+        let players = [];
+        let gameWinner = null;   // null: 未结束, 'p0', 'p1'
+        let raceLock = false;    // 一旦有胜利者，禁止交互
+
+        // 每阶段完成条件
+        const HARVEST_TOTAL = 6;     // 每人6株麦穗
+        const THRESH_MAX = 9;        // 打麦9次完成
+        const WINNOW_MAX = 7;         // 扬麦7次完成
+
+        // 音乐相关 (背景轻音乐)
+        let bgAudioCtx = null;
+        let bgMusicEnabled = true;
+        let bgGainNode = null;
+        let musicInterval = null;
+        let isMusicPlaying = false;
+
+        // 特效存储: 浮字、粒子
+        let floatingTexts = [];   // {text, x, y, life, color, playerId?}
+        let winnowParticles = [];   // 全局扬麦粒子效果, 区分左右更好看
+
+        // 镰刀、连枷、铁铲点击特效暂存
+        let toolEffect = { p0: 0, p1: 0 };
+
+        // ---------- 辅助函数 ----------
+        function addFloatingText(text, x, y, color = '#e0852a', life = 1.0){
+            floatingTexts.push({ text, x, y, life, color });
+        }
+
+        function updateUIForPlayer(playerId){
+            const p = players[playerId];
+            let percent = 0;
+            let phaseName = '';
+            if(p.phase === 'harvest'){
+                let done = p.harvestedCount;
+                percent = (done / HARVEST_TOTAL) * 100;
+                phaseName = '🌾 割麦';
+            } else if(p.phase === 'thresh'){
+                percent = (p.threshProgress / THRESH_MAX) * 100;
+                phaseName = '🔨 连枷打麦';
+            } else {
+                percent = (p.winnowProgress / WINNOW_MAX) * 100;
+                phaseName = '🍃 铁铲扬麦';
+            }
+            const fillDiv = document.getElementById(playerId === 0 ? 'p1Fill' : 'p2Fill');
+            const percentSpan = document.getElementById(playerId === 0 ? 'p1Percent' : 'p2Percent');
+            const phaseSpan = document.getElementById(playerId === 0 ? 'p1Phase' : 'p2Phase');
+            if(fillDiv) fillDiv.style.width = percent + '%';
+            if(percentSpan) percentSpan.innerText = Math.floor(percent) + '%';
+            if(phaseSpan) phaseSpan.innerText = phaseName;
+        }
+
+        // 重置单个玩家状态
+        function initPlayer(playerId, startX, startY){
+            // 生成麦子坐标 (分布在每个玩家区域内)
+            let wheats = [];
+            const rows = 2;
+            const cols = 3;
+            const baseX = startX + 45;
+            const baseY = startY + 50;
+            for(let i=0; i<HARVEST_TOTAL; i++){
+                let row = Math.floor(i / cols);
+                let col = i % cols;
+                let x = baseX + col * 75 + (row%2===0? 10 : -5);
+                let y = baseY + row * 68;
+                wheats.push({
+                    x: x - 22, y: y-28, w: 48, h: 62,
+                    harvested: false,
+                    sway: Math.random() * 0.4 + 0.2
+                });
+            }
+            return {
+                id: playerId,
+                phase: 'harvest',   // harvest, thresh, winnow
+                wheats: wheats,
+                harvestedCount: 0,
+                threshProgress: 0,
+                winnowProgress: 0,
+                // 区域边界 (用于判定点击属于哪个玩家)
+                areaLeft: (playerId === 0) ? 20 : 510,
+                areaRight: (playerId === 0) ? 490 : 980,
+                toolArea: {  // 工具图标区域各玩家不同 (镰刀/连枷/铁铲视觉)
+                    harvestTool: { x: (playerId===0?80:580), y: 520, w: 70, h: 60 },
+                    threshTool: { x: (playerId===0?180:680), y: 520, w: 70, h: 60 },
+                    winnowTool: { x: (playerId===0?280:780), y: 520, w: 70, h: 60 }
+                },
+                wheatStackPos: { x: (playerId===0?240:710), y: 420, w: 100, h: 80 } // 麦堆区域(打麦/扬麦)
+            };
+        }
+
+        function resetRace(){
+            gameWinner = null;
+            raceLock = false;
+            // 左侧起始坐标区域 (70~470, 150~460), 右侧 (530~930, 150~460)
+            players[0] = initPlayer(0, 70, 150);
+            players[1] = initPlayer(1, 530, 150);
+            floatingTexts = [];
+            winnowParticles = [];
+            toolEffect = { p0: 0, p1: 0 };
+            updateUIForPlayer(0);
+            updateUIForPlayer(1);
+            const winnerDiv = document.getElementById('winnerMsg');
+            winnerDiv.innerHTML = '⚡ 率先完成全套农作流程者获胜！⚡';
+            winnerDiv.style.background = '#eaac6f';
+            drawCanvas();
+            // 播放重置音效
+            playSimpleEffect('reset', 0.2);
+        }
+
+        // 检查玩家是否完成当前阶段并自动推进
+        function checkAndAdvancePlayer(playerId){
+            let p = players[playerId];
+            if(gameWinner !== null) return;
+            if(p.phase === 'harvest'){
+                if(p.harvestedCount === HARVEST_TOTAL){
+                    p.phase = 'thresh';
+                    p.threshProgress = 0;
+                    addFloatingText("连枷上场！", p.areaLeft+180, 280, '#c96a1e');
+                    updateUIForPlayer(playerId);
+                    playSimpleEffect('phaseUp',0.25);
+                    drawCanvas();
+                }
+            } 
+            else if(p.phase === 'thresh'){
+                if(p.threshProgress >= THRESH_MAX){
+                    p.phase = 'winnow';
+                    p.winnowProgress = 0;
+                    addFloatingText("开始扬麦！", p.areaLeft+180, 280, '#c9852b');
+                    updateUIForPlayer(playerId);
+                    playSimpleEffect('phaseUp',0.25);
+                    drawCanvas();
+                }
+            }
+            else if(p.phase === 'winnow'){
+                if(p.winnowProgress >= WINNOW_MAX){
+                    // 胜利!
+                    if(gameWinner === null){
+                        gameWinner = playerId === 0 ? 'p0' : 'p1';
+                        raceLock = true;
+                        const winnerName = playerId === 0 ? '🌾 阿福 (左) 🌾' : '🌾 阿花 (右) 🌾';
+                        const winnerDiv = document.getElementById('winnerMsg');
+                        winnerDiv.innerHTML = `🏆 胜利！ ${winnerName} 完成全套农作！ 🏆`;
+                        winnerDiv.style.background = '#ffcf8a';
+                        addFloatingText("🎉 丰收之王诞生 🎉", 500, 100, '#ffb347');
+                        playSimpleEffect('victory',0.6);
+                        drawCanvas();
+                    }
+                }
+            }
+        }
+
+        // ----- 玩家交互逻辑 (根据点击坐标找到对应玩家和操作) -----
+        function handleInteraction(clickX, clickY){
+            if(raceLock) return false;
+            // 确定点击属于哪个玩家区域
+            let targetPlayer = null;
+            for(let i=0;i<PLAYERS;i++){
+                if(clickX >= players[i].areaLeft && clickX <= players[i].areaRight && clickY > 100 && clickY < 590){
+                    targetPlayer = players[i];
+                    break;
+                }
+            }
+            if(!targetPlayer) return false;
+            let p = targetPlayer;
+            let pid = p.id;
+            // 根据当前阶段进行不同的交互
+            if(p.phase === 'harvest'){
+                // 收割: 点击麦穗
+                let any = false;
+                for(let w of p.wheats){
+                    if(!w.harvested && clickX >= w.x && clickX <= w.x+w.w && clickY >= w.y && clickY <= w.y+w.h){
+                        w.harvested = true;
+                        p.harvestedCount++;
+                        any = true;
+                        addFloatingText("✂️ 割!", clickX, clickY-15, '#5f8b2f');
+                        playSimpleEffect('harvest',0.3);
+                        updateUIForPlayer(pid);
+                        drawCanvas();
+                        break;
+                    }
+                }
+                if(any){
+                    checkAndAdvancePlayer(pid);
+                    return true;
+                }
+                // 点击镰刀图标也可以收割最近的一株未收割麦子 (辅助)
+                const tool = p.toolArea.harvestTool;
+                if(clickX>=tool.x && clickX<=tool.x+tool.w && clickY>=tool.y && clickY<=tool.y+tool.h){
+                    let unharvested = p.wheats.find(w => !w.harvested);
+                    if(unharvested){
+                        unharvested.harvested = true;
+                        p.harvestedCount++;
+                        addFloatingText("镰刀收割!", clickX, clickY-10, '#a56b2a');
+                        playSimpleEffect('harvest',0.3);
+                        updateUIForPlayer(pid);
+                        drawCanvas();
+                        checkAndAdvancePlayer(pid);
+                        return true;
+                    }
+                }
+            }
+            else if(p.phase === 'thresh'){
+                // 打麦: 点击连枷工具区 或 麦堆区域
+                const threshTool = p.toolArea.threshTool;
+                const wheatArea = p.wheatStackPos;
+                let inTool = (clickX>=threshTool.x && clickX<=threshTool.x+threshTool.w && clickY>=threshTool.y && clickY<=threshTool.y+threshTool.h);
+                let inStack = (clickX>=wheatArea.x && clickX<=wheatArea.x+wheatArea.w && clickY>=wheatArea.y && clickY<=wheatArea.y+wheatArea.h);
+                if(inTool || inStack){
+                    if(p.threshProgress < THRESH_MAX){
+                        p.threshProgress = Math.min(p.threshProgress+1, THRESH_MAX);
+                        addFloatingText("啪嗒!", clickX, clickY-20, '#cd6e2e');
+                        playSimpleEffect('thump',0.35);
+                        toolEffect[`p${pid}`] = 5;
+                        updateUIForPlayer(pid);
+                        drawCanvas();
+                        checkAndAdvancePlayer(pid);
+                        return true;
+                    } else {
+                        addFloatingText("已完成打麦!", clickX, clickY-20, '#b97f44');
+                    }
+                }
+            }
+            else if(p.phase === 'winnow'){
+                // 扬麦: 点击铁铲工具 或 麦堆区域
+                const winnowTool = p.toolArea.winnowTool;
+                const wheatArea = p.wheatStackPos;
+                let inTool = (clickX>=winnowTool.x && clickX<=winnowTool.x+winnowTool.w && clickY>=winnowTool.y && clickY<=winnowTool.y+winnowTool.h);
+                let inStack = (clickX>=wheatArea.x && clickX<=wheatArea.x+wheatArea.w && clickY>=wheatArea.y && clickY<=wheatArea.y+wheatArea.h);
+                if(inTool || inStack){
+                    if(p.winnowProgress < WINNOW_MAX){
+                        p.winnowProgress = Math.min(p.winnowProgress+1, WINNOW_MAX);
+                        addFloatingText("呼 扬场~", clickX, clickY-25, '#eb9e3e');
+                        playSimpleEffect('winnow',0.35);
+                        // 扬麦粒子效果
+                        for(let i=0;i<8;i++){
+                            winnowParticles.push({
+                                x: clickX + (Math.random()-0.5)*35,
+                                y: clickY - 5,
+                                vx: (Math.random()-0.5)*2.5 + (pid===0? 0.8: -0.5),
+                                vy: -Math.random()*3 - 1.2,
+                                life: 0.9,
+                                size: 3+Math.random()*5,
+                                pid: pid
+                            });
+                        }
+                        updateUIForPlayer(pid);
+                        drawCanvas();
+                        checkAndAdvancePlayer(pid);
+                        return true;
+                    } else {
+                        addFloatingText("麦粒已净!", clickX, clickY-20, '#ad8b4c');
+                    }
+                }
+            }
+            return false;
+        }
+
+        // ---------- 精美绘图 (双人细节 + 小学生农民 + 具体麦子) ----------
+        function drawDetailedWheat(w, isHarvested, baseX, baseY){
+            if(isHarvested) return;
+            ctx.save();
+            ctx.shadowBlur = 2;
+            ctx.shadowColor = "#9f7c3a";
+            // 麦秆
+            ctx.beginPath();
+            ctx.moveTo(baseX+22, baseY+48);
+            ctx.lineTo(baseX+22, baseY+10);
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = "#6c9042";
+            ctx.stroke();
+            // 叶子
+            ctx.fillStyle = "#6e9f3a";
+            ctx.beginPath();
+            ctx.moveTo(baseX+22, baseY+32);
+            ctx.quadraticCurveTo(baseX+8, baseY+28, baseX+12, baseY+16);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(baseX+22, baseY+36);
+            ctx.quadraticCurveTo(baseX+35, baseY+30, baseX+34, baseY+18);
+            ctx.fill();
+            // 麦穗 (颗粒饱满)
+            ctx.fillStyle = "#e8bc6e";
+            for(let i=0;i<12;i++){
+                ctx.beginPath();
+                ctx.ellipse(baseX+16 + Math.sin(i)*5, baseY+10 - i*3, 3, 5, 0.2, 0, Math.PI*2);
+                ctx.fill();
+            }
+            ctx.fillStyle = "#d4a041";
+            ctx.beginPath();
+            ctx.ellipse(baseX+22, baseY+6, 10, 14, 0, 0, Math.PI*2);
+            ctx.fill();
+            // 麦芒
+            ctx.beginPath();
+            ctx.moveTo(baseX+18, baseY-2);
+            ctx.lineTo(baseX+26, baseY-10);
+            ctx.lineTo(baseX+30, baseY-2);
+            ctx.fillStyle = "#c48a2c";
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function drawStudentFarmer(x, y, direction, emotion){
+            ctx.save();
+            ctx.shadowBlur = 0;
+            // 红领巾小学生
+            ctx.fillStyle = "#ffd9a5";
+            ctx.beginPath();
+            ctx.arc(x, y, 14, 0, Math.PI*2);
+            ctx.fill();
+            ctx.fillStyle = "#c0874b";
+            ctx.fillRect(x-10, y+6, 20, 16);
+            // 红领巾
+            ctx.fillStyle = "#e34234";
+            ctx.beginPath();
+            ctx.moveTo(x-5, y+10);
+            ctx.lineTo(x, y+20);
+            ctx.lineTo(x+5, y+10);
+            ctx.fill();
+            ctx.fillStyle = "#3a2819";
+            ctx.fillRect(x-4, y-3, 3, 5);
+            ctx.fillRect(x+1, y-3, 3, 5);
+            ctx.beginPath();
+            ctx.arc(x, y+2, 5, 0, Math.PI);
+            ctx.fillStyle = "#b5622a";
+            ctx.fill();
+            // 草帽
+            ctx.fillStyle = "#ab7a41";
+            ctx.fillRect(x-14, y-12, 28, 6);
+            ctx.fillRect(x-8, y-14, 16, 6);
+            ctx.fillStyle = "#d8a45a";
+            ctx.beginPath();
+            ctx.ellipse(x, y-9, 16, 5, 0, 0, Math.PI*2);
+            ctx.fill();
+            ctx.fillStyle = "#000";
+            ctx.font = "bold 20px 'Segoe UI'";
+            if(direction === 'left') ctx.fillText("🧒", x-20, y-5);
+            else ctx.fillText("🧒", x+8, y-5);
+            ctx.restore();
+        }
+
+        function drawToolIcons(player){
+            let pid = player.id;
+            let toolY = 540;
+            if(player.phase === 'harvest'){
+                // 镰刀
+                ctx.fillStyle = "#a06e42";
+                ctx.beginPath();
+                ctx.moveTo(player.toolArea.harvestTool.x+20, toolY-10);
+                ctx.quadraticCurveTo(player.toolArea.harvestTool.x+40, toolY-30, player.toolArea.harvestTool.x+55, toolY-15);
+                ctx.lineTo(player.toolArea.harvestTool.x+45, toolY-2);
+                ctx.fill();
+                ctx.fillStyle = "#c28a4a";
+                ctx.fillRect(player.toolArea.harvestTool.x+15, toolY-5, 50, 12);
+                ctx.fillStyle = "#fcd48c";
+                ctx.font = "bold 14px 'Segoe'";
+                ctx.fillText("镰刀", player.toolArea.harvestTool.x+25, toolY+8);
+            } 
+            else if(player.phase === 'thresh'){
+                // 连枷
+                ctx.fillStyle = "#be8148";
+                ctx.fillRect(player.toolArea.threshTool.x+20, toolY-15, 12, 35);
+                ctx.fillRect(player.toolArea.threshTool.x+42, toolY-15, 12, 35);
+                ctx.fillStyle = "#8b5a2e";
+                ctx.fillRect(player.toolArea.threshTool.x+25, toolY-20, 28, 10);
+                ctx.fillStyle = "#fcd48c";
+                ctx.fillText("连枷", player.toolArea.threshTool.x+25, toolY+8);
+            }
+            else if(player.phase === 'winnow'){
+                // 铁铲
+                ctx.fillStyle = "#7f6440";
+                ctx.fillRect(player.toolArea.winnowTool.x+28, toolY-25, 12, 45);
+                ctx.fillStyle = "#c6a259";
+                ctx.beginPath();
+                ctx.moveTo(player.toolArea.winnowTool.x+12, toolY-28);
+                ctx.lineTo(player.toolArea.winnowTool.x+58, toolY-28);
+                ctx.lineTo(player.toolArea.winnowTool.x+48, toolY-15);
+                ctx.lineTo(player.toolArea.winnowTool.x+22, toolY-15);
+                ctx.fill();
+                ctx.fillStyle = "#f9d68c";
+                ctx.fillText("铁铲", player.toolArea.winnowTool.x+25, toolY+8);
+            }
+        }
+
+        function drawCanvas(){
+            ctx.clearRect(0,0,1000,620);
+            // 背景田园
+            ctx.fillStyle = "#eedfa0";
+            ctx.fillRect(0,0,1000,620);
+            for(let i=0;i<12;i++){ ctx.strokeStyle = "#be9a5a"; ctx.beginPath(); ctx.moveTo(20, 480+i*12); ctx.lineTo(980, 470+i*12); ctx.stroke();}
+            ctx.fillStyle = "#86a351";
+            ctx.fillRect(0, 120, 1000, 35);
+            
+            // 绘制两个玩家所有内容
+            for(let i=0;i<PLAYERS;i++){
+                let p = players[i];
+                let xOffset = (i===0? 30 : 530);
+                // 小学生农民
+                drawStudentFarmer(xOffset+70, 560, i===0?'left':'right', 'happy');
+                // 麦田区域背景
+                ctx.fillStyle = "#dfc889";
+                ctx.fillRect(p.areaLeft, 140, p.areaRight-p.areaLeft, 340);
+                ctx.fillStyle = "#bba05e";
+                for(let g=0;g<30;g++){ ctx.fillRect(p.areaLeft+10+Math.random()*(p.areaRight-p.areaLeft-20), 180+Math.random()*280, 3, 6);}
+                
+                // 绘制麦穗 (收割阶段显示未收割的，如果打麦/扬麦阶段依然显示收割完的麦茬)
+                if(p.phase === 'harvest'){
+                    for(let w of p.wheats){
+                        if(!w.harvested) drawDetailedWheat(w, false, w.x, w.y);
+                    }
+                } else {
+                    // 已经收割完显示麦茬
+                    ctx.fillStyle = "#ad8a4b";
+                    for(let w of p.wheats){
+                        if(w.harvested){
+                            ctx.fillRect(w.x+18, w.y+44, 6, 12);
+                        }
+                    }
+                }
+                
+                // 打麦阶段或扬麦阶段显示麦堆
+                if(p.phase === 'thresh' || p.phase === 'winnow'){
+                    let stack = p.wheatStackPos;
+                    ctx.fillStyle = "#dba551";
+                    ctx.beginPath();
+                    ctx.ellipse(stack.x+50, stack.y+40, 55, 30, 0, 0, Math.PI*2);
+                    ctx.fill();
+                    ctx.fillStyle = "#bf833a";
+                    for(let s=0;s<35;s++){ ctx.fillRect(stack.x+10+Math.random()*80, stack.y+20+Math.random()*50, 4, 5); }
+                    if(p.phase === 'winnow'){
+                        ctx.fillStyle = "#ffcf7a";
+                        ctx.font = "italic 18px '楷体'";
+                        ctx.fillText("🍃 待扬谷堆", stack.x+10, stack.y-5);
+                    } else {
+                        ctx.fillStyle = "#b5732e";
+                        ctx.fillText("🌾 麦穗堆", stack.x+20, stack.y-5);
+                    }
+                }
+                
+                // 显示工具图标
+                drawToolIcons(p);
+                // 显示特效震动
+                if(toolEffect[`p${p.id}`] > 0){
+                    toolEffect[`p${p.id}`]--;
+                    ctx.save();
+                    ctx.shadowBlur=8; ctx.shadowColor="orange";
+                    ctx.fillStyle="#ff9922";
+                    ctx.font="24px 'Segoe'";
+                    ctx.fillText("💥", p.toolArea.threshTool.x+30, p.toolArea.threshTool.y+20);
+                    ctx.restore();
+                }
+            }
+            // 显示飘浮文字
+            for(let ft of floatingTexts){
+                ctx.globalAlpha = ft.life;
+                ctx.font = "bold 18system-ui, 'Comic Neue'";
+                ctx.fillStyle = ft.color;
+                ctx.shadowBlur=2;
+                ctx.fillText(ft.text, ft.x-15, ft.y-12);
+                ft.life -= 0.02;
+            }
+            floatingTexts = floatingTexts.filter(ft=>ft.life>0);
+            
+            // 扬麦粒子更新绘制
+            for(let i=0;i<winnowParticles.length;i++){
+                let p = winnowParticles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.18;
+                p.life -= 0.02;
+                ctx.globalAlpha = p.life;
+                ctx.fillStyle = `rgba(220, 170, 60, ${p.life*0.8})`;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size*0.7, 0, Math.PI*2);
+                ctx.fill();
+                if(p.life<=0 || p.y>650) winnowParticles.splice(i,1), i--;
+            }
+            ctx.globalAlpha = 1;
+            // 胜利特效
+            if(gameWinner){
+                ctx.font = "bold 30px 'Segoe UI'";
+                ctx.fillStyle = "#f5b132";
+                ctx.shadowBlur = 8;
+                ctx.fillText("🏅 农耕冠军 🏅", 400, 70);
+            }
+        }
+        
+        // ---------- 音效系统(与先前类似) + 轻量背景音乐(欢快) ----------
+        let audioCtx = null;
+        let soundEnabled = true;
+        function initAudio(){
+            if(audioCtx) return;
+            try{
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            } catch(e){}
+        }
+        function playSimpleEffect(type, vol=0.3){
+            if(!soundEnabled) return;
+            if(!audioCtx){ initAudio(); if(!audioCtx) return; }
+            if(audioCtx.state === 'suspended') audioCtx.resume();
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            gain.gain.setValueAtTime(vol, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now+0.4);
+            if(type==='harvest'){ osc.frequency.value=840; osc.type='sine'; gain.gain.setValueAtTime(vol*0.5,now); osc.start(); osc.stop(now+0.2);}
+            else if(type==='thump'){ const noise=audioCtx.createBufferSource(); let buffer=audioCtx.createBuffer(1,4096,audioCtx.sampleRate); let data=buffer.getChannelData(0); for(let i=0;i<4096;i++) data[i]=Math.random()*2-1; noise.buffer=buffer; let ngain=audioCtx.createGain(); noise.connect(ngain); ngain.connect(audioCtx.destination); ngain.gain.setValueAtTime(vol*0.5,now); ngain.gain.exponentialRampToValueAtTime(0.001,now+0.2); noise.start(); noise.stop(now+0.2);}
+            else if(type==='winnow'){ osc.frequency.setValueAtTime(350,now); osc.frequency.exponentialRampToValueAtTime(180,now+0.2); osc.type='sawtooth'; gain.gain.setValueAtTime(vol*0.25,now); osc.start(); osc.stop(now+0.25);}
+            else if(type==='phaseUp'){ osc.frequency.value=523.25; osc.type='triangle'; gain.gain.setValueAtTime(vol*0.3,now); osc.start(); osc.stop(now+0.3);}
+            else if(type==='victory'){ let o2=audioCtx.createOscillator(); o2.frequency.value=659.25; o2.connect(gain); gain.gain.setValueAtTime(0.4,now); o2.start(); o2.stop(now+0.4); osc.frequency.value=523.25; osc.start(); osc.stop(now+0.35);}
+            else if(type==='reset'){ osc.frequency.value=400; osc.type='sine'; gain.gain.setValueAtTime(0.2,now); osc.start(); osc.stop(now+0.2);}
+        }
+
+        // 背景轻音乐循环 (简单循环快乐旋律)
+        let bgLoopActive = false;
+        function startBackgroundMusic(){
+            if(!bgMusicEnabled) return;
+            if(!audioCtx){ initAudio(); if(!audioCtx) return; }
+            if(audioCtx.state === 'suspended'){ audioCtx.resume().then(()=>startBackgroundMusic()); return; }
+            if(bgLoopActive) return;
+            bgLoopActive = true;
+            function playChord(){
+                if(!bgMusicEnabled || !audioCtx || audioCtx.state !== 'running') return;
+                const now = audioCtx.currentTime;
+                const mel = audioCtx.createOscillator();
+                const mg = audioCtx.createGain();
+                mel.connect(mg);
+                mg.connect(audioCtx.destination);
+                mg.gain.setValueAtTime(0.08, now);
+                mg.gain.exponentialRampToValueAtTime(0.0001, now+2.2);
+                mel.frequency.value = 523.25;
+                mel.type = 'sine';
+                mel.start();
+                mel.stop(now+1.8);
+                setTimeout(()=>{ if(bgMusicEnabled) playChord(); }, 2600);
+            }
+            playChord();
+        }
+
+        function toggleMusic(){
+            bgMusicEnabled = !bgMusicEnabled;
+            const btn = document.getElementById('musicToggleBtn');
+            if(bgMusicEnabled){
+                btn.innerHTML = '🎵 音乐开';
+                startBackgroundMusic();
+            } else {
+                btn.innerHTML = '🔇 音乐关';
+                bgLoopActive = false;
+            }
+        }
+
+        // 交互事件
+        function canvasClickHandler(e){
+            let rect = canvas.getBoundingClientRect();
+            let scaleX = canvas.width/rect.width;
+            let scaleY = canvas.height/rect.height;
+            let clientX, clientY;
+            if(e.touches){
+                clientX = e.touches[0].clientX;
+                clientY = e.touches[0].clientY;
+                e.preventDefault();
+            } else {
+                clientX = e.clientX;
+                clientY = e.clientY;
+            }
+            let canvasX = (clientX - rect.left)*scaleX;
+            let canvasY = (clientY - rect.top)*scaleY;
+            if(audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+            handleInteraction(canvasX, canvasY);
+            drawCanvas();
+        }
+
+        // 动画循环
+        function animate(){
+            drawCanvas();
+            requestAnimationFrame(animate);
+        }
+        
+        // 初始化比赛
+        resetRace();
+        canvas.addEventListener('click', canvasClickHandler);
+        canvas.addEventListener('touchstart', canvasClickHandler, {passive:false});
+        document.getElementById('resetRaceBtn').addEventListener('click', ()=>{ resetRace(); drawCanvas(); });
+        document.getElementById('musicToggleBtn').addEventListener('click', toggleMusic);
+        // 启动背景音乐需用户点击一次任意位置初始化 audio上下文，首次点击也会触发音乐启动
+        function firstTouchInit(){
+            if(audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+            if(bgMusicEnabled && !bgLoopActive) startBackgroundMusic();
+            canvas.removeEventListener('click', firstTouchInit);
+        }
+        canvas.addEventListener('click', firstTouchInit);
+        canvas.addEventListener('touchstart', firstTouchInit);
+        animate();
+    })();
+</script>
+</body>
+</html>
